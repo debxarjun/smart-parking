@@ -138,3 +138,20 @@ psql -U postgres -d parking_db -f sql/queries.sql
 - **[ER Diagram & Conceptual Design](docs/er_diagram.md)** — Entity attributes and relationships for the actual MongoDB collections.
 - **[Normalization Report](docs/normalization_report.md)** — Functional dependencies and 1NF → 3NF analysis for the reference SQL schema.
 - **[MongoDB Schema Design](mongodb/schema.md)** — Document model with field definitions and design rationale.
+
+
+## Deploy to Vercel
+
+This repository is configured as a Vercel Services project. Import the repository at its root; the Vite frontend and Express API are built as separate services and routed through the same domain. The frontend's `/api/*` requests go to the backend, and other paths use the React app.
+
+Before the first live API request, add these variables to the Vercel backend service's production environment:
+
+- `MONGODB_URI`: a MongoDB Atlas connection string for a persistent database.
+- `JWT_SECRET`: a long, private random value used to sign login tokens.
+- `FRONTEND_URL`: optional when the frontend and API share the Vercel domain.
+
+The API returns a clear setup response until the first two values are configured. Allow Vercel's outbound connection through your Atlas network access settings. Vercel's filesystem is not persistent, so the app must use Atlas for its database.
+
+The demo seed endpoint is deliberately available only in local development because it clears collections before inserting sample records. To populate the database, start the backend locally with the same Atlas URI and `NODE_ENV=development`, then send `POST http://localhost:5000/api/seed` once. Do not expose that destructive endpoint in production.
+
+Local frontend and backend commands remain in their respective package files. Vercel Services are currently documented by Vercel as a beta feature.

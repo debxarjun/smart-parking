@@ -37,11 +37,30 @@ const writeLimiter = rateLimit({
 
 app.use('/api/', generalLimiter);
 
-// JWT secret — must be set in .env for production.
-if (!process.env.JWT_SECRET) {
-  console.warn('WARNING: JWT_SECRET not set. Using an insecure default. Set JWT_SECRET in backend/.env');
-}
-const JWT_SECRET = process.env.JWT_SECRET || 'insecure_dev_default_change_me';
+// Health is available before the database middleware so a deployment can report
+// an actionable setup or connection error instead of returning a blank page.
+app.get('/api/health', async (req, res) => {
+  if (!MONGODB_URI) {
+    return res.status(503).json({ status: 'needs_setup', missing: 'MONGODB_URI' });
+  }
+  if (!JWT_SECRET) {
+    return res.status(503).json({ status: 'needs_setup', missing: 'JWT_SECRET' });
+  }
+  try {
+    await connectToDatabase();
+    res.json({ status: 'ok', database: 'connected' });
+  } catch (error) {
+    console.error('API health check failed:', error.message);
+    res.status(503).json({ status: 'database_unavailable' });
+  }
+});
+
+app.use('/api', ensureRuntimeConfig);
+
+// A development-only fallback keeps the original local demo easy to run.
+// Production requests fail closed until a private JWT_SECRET is configured.
+const isProduction = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : 'insecure_dev_default_change_me');
 
 // Middleware: require a valid JWT, attach decoded payload to req.user.
 const requireAuth = (req, res, next) => {
@@ -81,16 +100,13 @@ const optionalAuth = (req, res, next) => {
 };
 
 const MONGODB_URI = process.env.MONGODB_URI;
-
-if (!MONGODB_URI) {
-  console.error('Missing MONGODB_URI in environment. Create backend/.env to configure it.');
-  process.exit(1);
-}
+let databaseConnection = null;
+let userInitialization = null;
 
 const initializeUsers = async () => {
   const users = await User.find({ user_id: { $exists: false } }).sort({ _id: 1 });
   if (users.length > 0) {
-    let maxUser = await User.findOne({}, 'user_id').sort({ user_id: -1 });
+    const maxUser = await User.findOne({}, 'user_id').sort({ user_id: -1 });
     let nextId = maxUser && maxUser.user_id ? maxUser.user_id + 1 : 1;
     for (const user of users) {
       user.user_id = nextId++;
@@ -100,19 +116,42 @@ const initializeUsers = async () => {
   }
 };
 
-const connectWithRetry = () => {
-  mongoose.connect(MONGODB_URI)
-    .then(async () => {
-      console.log('Connected to MongoDB Atlas successfully!');
-      await initializeUsers();
-    })
-    .catch((err) => {
-      console.error('MongoDB connection failed, retrying in 5 seconds...', err.message);
-      setTimeout(connectWithRetry, 5000);
+const connectToDatabase = async () => {
+  if (mongoose.connection.readyState !== 1) {
+    if (!databaseConnection) {
+      databaseConnection = mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 8000 })
+        .catch((error) => {
+          databaseConnection = null;
+          throw error;
+        });
+    }
+    await databaseConnection;
+  }
+
+  if (!userInitialization) {
+    userInitialization = initializeUsers().catch((error) => {
+      userInitialization = null;
+      throw error;
     });
+  }
+  await userInitialization;
 };
 
-connectWithRetry();
+const ensureRuntimeConfig = async (req, res, next) => {
+  if (!MONGODB_URI) {
+    return res.status(503).json({ error: 'The parking API needs a MongoDB connection. Set MONGODB_URI in the Vercel backend environment.' });
+  }
+  if (!JWT_SECRET) {
+    return res.status(503).json({ error: 'The parking API needs a private JWT_SECRET in the Vercel backend environment.' });
+  }
+  try {
+    await connectToDatabase();
+    next();
+  } catch (error) {
+    console.error('MongoDB connection failed:', error.message);
+    res.status(503).json({ error: 'The parking database is unavailable. Check MONGODB_URI and the Atlas network access rules.' });
+  }
+};
 
 // --- AUTH ---
 
@@ -657,7 +696,13 @@ app.post('/api/vehicles', writeLimiter, requireAuth, async (req, res) => {
     res.status(400).json({ error: err.message || 'Invalid vehicle data provided' });
   }
 });
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Backend API server running on http://localhost:${PORT}`);
-});
+// Vercel imports this module as a serverless Express handler. Keep the local
+// listener behind require.main so it never opens a port during deployment.
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  app.listen(PORT, () => {
+    console.log(`Backend API server running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
