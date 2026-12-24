@@ -55,7 +55,6 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.use('/api', ensureRuntimeConfig);
 
 // A development-only fallback keeps the original local demo easy to run.
 // Production requests fail closed until a private JWT_SECRET is configured.
@@ -152,6 +151,8 @@ const ensureRuntimeConfig = async (req, res, next) => {
     res.status(503).json({ error: 'The parking database is unavailable. Check MONGODB_URI and the Atlas network access rules.' });
   }
 };
+
+app.use('/api', ensureRuntimeConfig);
 
 // --- AUTH ---
 
