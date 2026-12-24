@@ -11,4 +11,7 @@ if (!fs.existsSync(indexFile)) {
 
 fs.rmSync(destination, { recursive: true, force: true });
 fs.cpSync(source, destination, { recursive: true });
-console.log("Copied the Vite app into public/ for Vercel static delivery.");
+const functionAssets = path.join(__dirname, "..", "backend", "deploy");
+fs.mkdirSync(functionAssets, { recursive: true });
+fs.copyFileSync(indexFile, path.join(functionAssets, "index.html"));
+console.log("Copied static assets into public/ and the SPA entry into the Express function.");

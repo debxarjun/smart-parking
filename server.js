@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const app = require("./backend/server");
 
-const builtFrontend = path.join(__dirname, "frontend", "dist", "index.html");
+const builtFrontend = path.join(__dirname, "backend", "deploy", "index.html");
 app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
   if (!fs.existsSync(builtFrontend)) {
     return res.status(503).send("The frontend build is missing. Check the Vercel build logs.");
