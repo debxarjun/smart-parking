@@ -506,6 +506,10 @@ async function handleDemoRequest(input, init = {}) {
   return errorResponse("Endpoint not found in the local demo API.", 404);
 }
 
+export function requestParkingDemoApi(input, init = {}) {
+  return handleDemoRequest(input, init);
+}
+
 export function installParkingDemoApi() {
   if (typeof window === "undefined" || window.__parkingDemoApiInstalled) return;
   window.__parkingDemoApiInstalled = true;
