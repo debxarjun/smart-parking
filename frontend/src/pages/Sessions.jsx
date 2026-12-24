@@ -12,7 +12,7 @@ function formatDateTime(dt) {
 
 export default function Sessions() {
   const { auth } = useAuth();
-  const { sessions, zones, slots, users, vehicles, loading, error, refreshData } = useData(['sessions', 'zones', 'slots', 'users', 'vehicles']);
+  const { sessions, zones, slots, users, vehicles, loading, error, optionalErrors, refreshData } = useData(['sessions', 'zones', 'slots'], ['users', 'vehicles']);
   const [formData, setFormData] = useState({ driver_name: "", vehicle_plate: "", zone_name: "", slot_type: "" });
   const [filterStatus, setFilterStatus] = useState("All");
   const [formError, setFormError] = useState("");
@@ -30,7 +30,7 @@ export default function Sessions() {
   const availableSlotTypes = [...new Set(availableSlotsList.map(s => s.slot_type))];
 
   // Derive registered vehicles for the drafted driver name
-  const driverVehicles = (vehicles || []).filter(v => {
+  const driverVehicles = (Array.isArray(vehicles) ? vehicles : []).filter(v => {
     if (!v.user_id) return false;
     const dn = formData.driver_name.toLowerCase().trim();
     return (v.user_id.full_name || "").toLowerCase() === dn || (v.user_id.username || "").toLowerCase() === dn;
@@ -147,6 +147,12 @@ export default function Sessions() {
     <div className="page">
       <h1 className="page-title">Parking Sessions</h1>
       <p className="page-subtitle">Record of all vehicle parking sessions</p>
+
+      {Object.keys(optionalErrors).length > 0 && (
+        <div role="status" style={{ background: "rgba(255, 183, 3, 0.1)", border: "1px solid rgba(255, 183, 3, 0.45)", borderRadius: "8px", padding: "0.75rem 1rem", marginBottom: "1rem", color: "var(--text-main)" }}>
+          Supporting details such as vehicle suggestions could not be loaded. Your sessions and available slots are still shown; refresh to retry.
+        </div>
+      )}
 
       <div className="panel mb-20">
         <h2 className="panel-title">Add New Parking Session</h2>
