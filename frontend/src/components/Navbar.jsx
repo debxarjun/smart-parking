@@ -6,6 +6,7 @@ import "./Navbar.css";
 export default function Navbar() {
   const { auth, logout } = useAuth();
   const isAdmin = auth?.role === "admin";
+  const demoMode = Boolean(auth?.demo) || localStorage.getItem("parking_demo_mode") === "true";
 
   return (
     <nav className="navbar">
@@ -71,6 +72,14 @@ export default function Navbar() {
           </span>
           {(auth?.full_name || auth?.username || "").toUpperCase()}
         </span>
+        {demoMode && (
+          <span
+            title="This demo saves parking data in this browser only; it is not shared with other devices."
+            style={{ fontSize: "0.68rem", color: "var(--muted)", lineHeight: 1.2 }}
+          >
+            Browser demo · saved here
+          </span>
+        )}
         <button className="logout-btn" onClick={logout}>
           Sign Out
         </button>
