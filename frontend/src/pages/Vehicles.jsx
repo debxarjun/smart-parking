@@ -31,9 +31,11 @@ export default function Vehicles() {
   const [newFuel, setNewFuel] = useState("Petrol");
   const [newOwner, setNewOwner] = useState("");
 
-  const apiRequest = auth?.demo || String(auth?.token || "").startsWith("parking-demo-")
-    ? requestParkingDemoApi
-    : fetch;
+  const browserDemoMode =
+    auth?.demo ||
+    String(auth?.token || "").startsWith("parking-demo-") ||
+    localStorage.getItem("parking_demo_mode") === "true";
+  const apiRequest = browserDemoMode ? requestParkingDemoApi : fetch;
 
   const fetchData = async () => {
     setLoading(true);
