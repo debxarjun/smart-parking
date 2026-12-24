@@ -142,9 +142,9 @@ psql -U postgres -d parking_db -f sql/queries.sql
 
 ## Deploy to Vercel
 
-This repository is configured as a Vercel Services project. Import the repository at its root; the Vite frontend and Express API are built as separate services and routed through the same domain. The frontend's `/api/*` requests go to the backend, and other paths use the React app.
+This repository is configured as one Vercel Express app. Import the repository at its root; Vercel builds the Vite frontend into static files and runs the Express API as a Vercel Function. Client-side routes such as `/login` fall back to the React app, and `/api/*` stays on the same origin.
 
-Before the first live API request, add these variables to the Vercel backend service's production environment:
+Before the first live API request, add these variables to the Vercel project’s production environment:
 
 - `MONGODB_URI`: a MongoDB Atlas connection string for a persistent database.
 - `JWT_SECRET`: a long, private random value used to sign login tokens.

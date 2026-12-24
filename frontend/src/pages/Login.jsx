@@ -38,7 +38,7 @@ export default function Login() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username: form.username, password: form.password, full_name: form.full_name })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({ error: `The API returned HTTP ${res.status}. Check /api/health for deployment details.` }));
         if (!res.ok) {
           setError(data.error || 'Registration failed');
         } else {
@@ -60,7 +60,7 @@ export default function Login() {
         }
       }
     } catch {
-      setError('Cannot connect to server. Please check your backend is running.');
+      setError('The parking API could not be reached. Open /api/health to see its deployment status.');
     } finally {
       setLoading(false);
     }
