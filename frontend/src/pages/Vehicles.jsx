@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { requestParkingDemoApi } from "../services/parkingDemoApi.js";
 import "./Dashboard.css";
 
 async function readApiPayload(response, fallbackMessage) {
@@ -30,11 +31,15 @@ export default function Vehicles() {
   const [newFuel, setNewFuel] = useState("Petrol");
   const [newOwner, setNewOwner] = useState("");
 
+  const apiRequest = auth?.demo || String(auth?.token || "").startsWith("parking-demo-")
+    ? requestParkingDemoApi
+    : fetch;
+
   const fetchData = async () => {
     setLoading(true);
     setError("");
     try {
-      const vRes = await fetch("/api/vehicles", {
+      const vRes = await apiRequest("/api/vehicles", {
         headers: { "Authorization": "Bearer " + auth.token }
       });
       const vData = await readApiPayload(vRes, "Failed to load vehicles.");
@@ -43,7 +48,7 @@ export default function Vehicles() {
 
       if (isAdmin) {
         try {
-          const uRes = await fetch("/api/users", {
+          const uRes = await apiRequest("/api/users", {
             headers: { "Authorization": "Bearer " + auth.token }
           });
           const uData = await readApiPayload(uRes, "Could not load vehicle owners.");
@@ -82,7 +87,7 @@ export default function Vehicles() {
         payload.user_id = newOwner;
       }
 
-      const res = await fetch("/api/vehicles", {
+      const res = await apiRequest("/api/vehicles", {
         method: "POST",
         headers: {
           "Authorization": "Bearer " + auth.token,
