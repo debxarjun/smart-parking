@@ -2,6 +2,19 @@
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
+async function readApiPayload(response, fallbackMessage) {
+  if (response && typeof response.json === "function") {
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error || fallbackMessage);
+    return data;
+  }
+  if (response && typeof response === "object") {
+    if (response.ok === false) throw new Error(response.error || fallbackMessage);
+    return response.data ?? response;
+  }
+  throw new Error(`${fallbackMessage}: the API returned an invalid response.`);
+}
+
 export default function Vehicles() {
   const { auth } = useAuth();
   const isAdmin = auth?.role === "admin";
@@ -10,6 +23,7 @@ export default function Vehicles() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   
   const [newPlate, setNewPlate] = useState("");
   const [newModel, setNewModel] = useState("");
@@ -17,29 +31,34 @@ export default function Vehicles() {
   const [newOwner, setNewOwner] = useState("");
 
   const fetchData = async () => {
+    setLoading(true);
+    setError("");
     try {
       const vRes = await fetch("/api/vehicles", {
         headers: { "Authorization": "Bearer " + auth.token }
       });
-      const vData = await vRes.json();
-      if (!vRes.ok) throw new Error(vData.error || "Failed to load vehicles"); 
+      const vData = await readApiPayload(vRes, "Failed to load vehicles.");
+      if (!Array.isArray(vData)) throw new Error("Vehicle API returned an unexpected response.");
       setVehicles(vData);
 
       if (isAdmin) {
-        const uRes = await fetch("/api/users", {
-          headers: { "Authorization": "Bearer " + auth.token }
-        });
-        const uData = await uRes.json();
-        if (uRes.ok) {
-           setUsers(uData.filter(u => u.role !== 'admin'));
-           if (uData.length > 0) {
-             const firstCust = uData.find(u => u.role !== 'admin');
-             if (firstCust) setNewOwner(firstCust._id);
-           }
+        try {
+          const uRes = await fetch("/api/users", {
+            headers: { "Authorization": "Bearer " + auth.token }
+          });
+          const uData = await readApiPayload(uRes, "Could not load vehicle owners.");
+          if (!Array.isArray(uData)) throw new Error("User API returned an unexpected response.");
+          const customers = uData.filter((user) => user.role !== "admin");
+          setUsers(customers);
+          if (customers.length > 0) setNewOwner(customers[0]._id);
+          setNotice("");
+        } catch {
+          setUsers([]);
+          setNotice("Vehicle data loaded, but owner details are unavailable right now. Refresh to try again.");
         }
       }
     } catch (err) {
-      setError(err.message);
+      setError(err?.message || "Could not load vehicles.");
     } finally {
       setLoading(false);
     }
@@ -71,8 +90,10 @@ export default function Vehicles() {
         },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add vehicle");   
+      const data = await readApiPayload(res, "Failed to add vehicle.");
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Vehicle API returned an unexpected response.");
+      }
       setNewPlate("");
       setNewModel("");
       setNewFuel("Petrol");
@@ -83,12 +104,13 @@ export default function Vehicles() {
   };
 
   if (loading) return <div className="page">Loading data...</div>;
-  if (error) return <div className="page">Error: {error}</div>;
+  if (error) return <div className="page"><div role="alert">Error: {error} <button type="button" onClick={fetchData} style={{ marginLeft: "1rem" }}>Retry</button></div></div>;
 
   return (
     <div className="page dashboard">
       <h1 className="page-title">{isAdmin ? "All System Vehicles" : "My Vehicles"}</h1>
-      <p className="page-subtitle">{isAdmin ? "Manage all registered vehicles across the platform" : "Manage your registered vehicles"}</p>       
+      <p className="page-subtitle">{isAdmin ? "Manage all registered vehicles across the platform" : "Manage your registered vehicles"}</p>
+      {notice && <div role="status" style={{ marginBottom: "1rem", padding: "0.75rem 1rem", border: "1px solid var(--border)", borderRadius: "8px" }}>{notice}</div>}
 
       <form onSubmit={handleAddVehicle} className="form-panel" style={{ marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <input
