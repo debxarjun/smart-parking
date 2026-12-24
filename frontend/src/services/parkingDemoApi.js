@@ -522,11 +522,25 @@ export function installParkingDemoApi() {
       return liveFetch(input, init);
     }
 
-    if (localStorage.getItem(MODE_KEY) === "true") {
+    let savedAuth = null;
+    try {
+      savedAuth = JSON.parse(localStorage.getItem("parking_auth") || "null");
+    } catch {
+      savedAuth = null;
+    }
+    const isDemoSession = String(savedAuth?.token || "").startsWith("parking-demo-");
+
+    if (localStorage.getItem(MODE_KEY) === "true" || isDemoSession) {
+      localStorage.setItem(MODE_KEY, "true");
       return handleDemoRequest(input, init);
     }
 
     const liveResponse = await liveFetch(input, init);
+    if (!liveResponse || typeof liveResponse.status !== "number" || typeof liveResponse.json !== "function") {
+      localStorage.setItem(MODE_KEY, "true");
+      console.warn("Parking API returned an invalid response; using this browser's local demo workspace.");
+      return handleDemoRequest(input, init);
+    }
     if (liveResponse.status !== 503) return liveResponse;
 
     const failure = await liveResponse.clone().json().catch(() => ({}));
