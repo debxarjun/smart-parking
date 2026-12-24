@@ -1,15 +1,22 @@
-// Vercel detects this root Express entrypoint and runs the whole API as one Function.
+// Root Express entrypoint: Vercel runs this app as one Node.js Function.
 require("express");
-const fs = require("node:fs");
-const path = require("node:path");
 const app = require("./backend/server");
 
-const builtFrontend = path.join(__dirname, "backend", "deploy", "index.html");
-app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
+let frontendHtml;
+try {
+  frontendHtml = require("./frontendIndex.js");
+} catch {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const builtFrontend = path.join(__dirname, "frontend", "dist", "index.html");
   if (!fs.existsSync(builtFrontend)) {
-    return res.status(503).send("The frontend build is missing. Check the Vercel build logs.");
+    throw new Error("Frontend build is missing. Run the Vercel build command first.");
   }
-  res.sendFile(builtFrontend);
+  frontendHtml = fs.readFileSync(builtFrontend, "utf8");
+}
+
+app.get(/^(?!\/api(?:\/|$)).*/, (req, res) => {
+  res.type("html").send(frontendHtml);
 });
 
 if (require.main === module) {

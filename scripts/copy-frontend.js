@@ -11,7 +11,11 @@ if (!fs.existsSync(indexFile)) {
 
 fs.rmSync(destination, { recursive: true, force: true });
 fs.cpSync(source, destination, { recursive: true });
-const functionAssets = path.join(__dirname, "..", "backend", "deploy");
-fs.mkdirSync(functionAssets, { recursive: true });
-fs.copyFileSync(indexFile, path.join(functionAssets, "index.html"));
-console.log("Copied static assets into public/ and the SPA entry into the Express function.");
+const root = path.join(__dirname, "..");
+const html = fs.readFileSync(indexFile, "utf8");
+fs.writeFileSync(
+  path.join(root, "frontendIndex.js"),
+  "module.exports = " + JSON.stringify(html) + ";",
+  "utf8",
+);
+console.log("Copied static assets into public/ and embedded the SPA entry for Express.");
