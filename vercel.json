@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm --prefix frontend ci && npm --prefix frontend run build && node scripts/copy-frontend.js",
-  "framework": "express"
+  "framework": "express",
+  "functions": {
+    "server.js": {
+      "includeFiles": "frontend/dist/**"
+    }
+  }
 }
