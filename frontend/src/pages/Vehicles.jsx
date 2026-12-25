@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { requestParkingDemoApi } from "../services/parkingDemoApi.js";
+import { createParkingDemoVehicle, getParkingDemoData } from "../services/parkingDemoApi.js";
 import "./Dashboard.css";
 
 async function readApiPayload(response, fallbackMessage) {
@@ -35,12 +35,25 @@ export default function Vehicles() {
     auth?.demo ||
     String(auth?.token || "").startsWith("parking-demo-") ||
     localStorage.getItem("parking_demo_mode") === "true";
-  const apiRequest = browserDemoMode ? requestParkingDemoApi : fetch;
+  const apiRequest = fetch;
 
   const fetchData = async () => {
     setLoading(true);
     setError("");
     try {
+      if (browserDemoMode) {
+        const demoVehicles = getParkingDemoData("vehicles", auth);
+        setVehicles(demoVehicles);
+        if (isAdmin) {
+          const demoUsers = getParkingDemoData("users", auth);
+          const customers = demoUsers.filter((user) => user.role !== "admin");
+          setUsers(customers);
+          if (customers.length > 0) setNewOwner(customers[0]._id);
+        }
+        setNotice("");
+        return;
+      }
+
       const vRes = await apiRequest("/api/vehicles", {
         headers: { "Authorization": "Bearer " + auth.token }
       });
@@ -89,17 +102,21 @@ export default function Vehicles() {
         payload.user_id = newOwner;
       }
 
-      const res = await apiRequest("/api/vehicles", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + auth.token,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify(payload)
-      });
-      const data = await readApiPayload(res, "Failed to add vehicle.");
-      if (!data || typeof data !== "object" || Array.isArray(data)) {
-        throw new Error("Vehicle API returned an unexpected response.");
+      if (browserDemoMode) {
+        createParkingDemoVehicle(payload, auth);
+      } else {
+        const res = await apiRequest("/api/vehicles", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + auth.token,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await readApiPayload(res, "Failed to add vehicle.");
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+          throw new Error("Vehicle API returned an unexpected response.");
+        }
       }
       setNewPlate("");
       setNewModel("");
