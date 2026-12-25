@@ -506,6 +506,77 @@ async function handleDemoRequest(input, init = {}) {
   return errorResponse("Endpoint not found in the local demo API.", 404);
 }
 
+function getOrCreateDemoUser(state, auth) {
+  const username = String(auth?.username || "").trim();
+  if (!username) throw new Error("Sign in to continue.");
+
+  let user = state.users.find(
+    (item) => item.username.toLowerCase() === username.toLowerCase()
+  );
+  if (!user) {
+    user = {
+      _id: auth.userId || `demo-${username.toLowerCase()}`,
+      user_id: state.next.user++,
+      username,
+      password: "",
+      role: auth.role === "admin" ? "admin" : "customer",
+      full_name: auth.full_name || username,
+    };
+    state.users.push(user);
+    saveState(state);
+  }
+  return user;
+}
+
+export function getParkingDemoData(resource, auth) {
+  const state = loadState();
+  const user = getOrCreateDemoUser(state, auth);
+
+  if (resource === "vehicles") {
+    const vehicles = user.role === "admin"
+      ? state.vehicles
+      : state.vehicles.filter((item) => item.user_id === user._id);
+    return vehicles.map((item) => vehicleForResponse(state, item));
+  }
+
+  if (resource === "users") {
+    if (user.role !== "admin") throw new Error("Admin access required");
+    return [...state.users]
+      .sort((a, b) => b.user_id - a.user_id)
+      .map(cleanUser);
+  }
+
+  throw new Error("Unsupported demo data request.");
+}
+
+export function createParkingDemoVehicle(payload, auth) {
+  const state = loadState();
+  const user = getOrCreateDemoUser(state, auth);
+  const plate = String(payload.vehicle_plate || "").trim().toUpperCase();
+  if (!plate) throw new Error("Vehicle plate is required.");
+  if (state.vehicles.some((item) => item.vehicle_plate.toLowerCase() === plate.toLowerCase())) {
+    throw new Error("A vehicle with this plate is already registered.");
+  }
+
+  const ownerId = user.role === "admin" && payload.user_id
+    ? String(payload.user_id)
+    : user._id;
+  if (!state.users.some((item) => item._id === ownerId)) {
+    throw new Error("Select a valid vehicle owner.");
+  }
+
+  const vehicle = {
+    _id: nextId(state, "vehicle"),
+    vehicle_plate: plate,
+    user_id: ownerId,
+    vehicle_model: String(payload.vehicle_model || "").trim(),
+    fuel_type: String(payload.fuel_type || "Petrol"),
+  };
+  state.vehicles.push(vehicle);
+  saveState(state);
+  return vehicleForResponse(state, vehicle);
+}
+
 export function requestParkingDemoApi(input, init = {}) {
   return handleDemoRequest(input, init);
 }
